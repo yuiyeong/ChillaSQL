@@ -45,15 +45,15 @@
   - `fn from_stored(value: i64) -> ZoomLevel` (범위 밖은 MIN/MAX로 자름)
   - `fn value(self) -> i64`
 
-- [ ] **Step 1: test를 쓴다** (`zoom.rs`의 `mod tests`)
+- [x] **Step 1: test를 쓴다** (`zoom.rs`의 `mod tests`)
   - `apply_steps_one_level`: `ZoomLevel::default().apply(In).value() == 1`, `.apply(Out).value() == -1`, `from_stored(4).apply(Reset) == ZoomLevel::default()`
   - `apply_stops_at_the_ends`: `from_stored(5).apply(In).value() == 5`, `from_stored(-3).apply(Out).value() == -3`
   - `factor_is_1_2_per_level`: level 0 → 1.0, 1 → 1.2, -1 → 1/1.2, 2 → 1.44 (차이 `< 1e-9`)
   - `from_stored_clamps`: `from_stored(100).value() == 5`, `from_stored(-100).value() == -3`, `from_stored(i64::MIN).value() == -3`
-- [ ] **Step 2: `cargo test -p chilla-core zoom` 실행, compile 실패 확인**
-- [ ] **Step 3: 구현**
-- [ ] **Step 4: `cargo test -p chilla-core zoom` 통과 확인**
-- [ ] **Step 5: commit** `feat: 화면 확대 단계를 계산하는 ZoomLevel을 더함`
+- [x] **Step 2: `cargo test -p chilla-core zoom` 실행, compile 실패 확인**
+- [x] **Step 3: 구현**
+- [x] **Step 4: `cargo test -p chilla-core zoom` 통과 확인**
+- [x] **Step 5: commit** `feat: 화면 확대 단계를 계산하는 ZoomLevel을 더함`
 
 ### Task 2: 저장소와 `App::change_zoom`
 

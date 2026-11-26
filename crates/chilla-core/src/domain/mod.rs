@@ -14,6 +14,7 @@ mod shortcuts;
 mod sql_file;
 mod statement;
 mod tunnel;
+mod zoom;
 
 pub use catalog::{
     Catalog, CatalogColumn, ConstraintInfo, ConstraintKind, FunctionName, IndexInfo, Relation,
@@ -43,3 +44,4 @@ pub use tunnel::{
     DEFAULT_TUNNEL_TIMEOUT, MAX_TUNNEL_TIMEOUT_SECS, TunnelEvent, TunnelFailure, TunnelState,
     TunnelTarget,
 };
+pub use zoom::{ZoomChange, ZoomLevel};
