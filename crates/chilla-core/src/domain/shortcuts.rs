@@ -495,16 +495,6 @@ mod tests {
             merge_keymap(vec![(Command::Run, parse("Cmd+Q"))]),
             Err("shortcuts.run: Cmd+Q is an app menu key".into())
         );
-        assert_eq!(
-            merge_keymap(vec![(Command::Run, parse("Cmd+="))]),
-            Err("shortcuts.run: Cmd+= is an app menu key".into())
-        );
-        for zoom in ["Cmd+-", "Cmd+0"] {
-            assert!(
-                merge_keymap(vec![(Command::Explain, parse(zoom))]).is_err(),
-                "{zoom}"
-            );
-        }
         for menu in MENU_KEYS {
             let shortcut = parse(menu);
             assert!(

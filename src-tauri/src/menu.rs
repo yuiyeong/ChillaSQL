@@ -11,9 +11,9 @@ use tauri::{AppHandle, Runtime};
 /// 화면이 열린 트랜잭션을 확인하게 한다.
 pub const QUIT_ID: &str = "quit";
 
-pub const ZOOM_IN_ID: &str = "zoom_in";
-pub const ZOOM_OUT_ID: &str = "zoom_out";
-pub const ACTUAL_SIZE_ID: &str = "actual_size";
+const ZOOM_IN_ID: &str = "zoom_in";
+const ZOOM_OUT_ID: &str = "zoom_out";
+const ACTUAL_SIZE_ID: &str = "actual_size";
 
 /// 확대 항목이면 그 변경, 아니면 `None`.
 pub fn zoom_change(id: &str) -> Option<ZoomChange> {
@@ -63,6 +63,10 @@ impl Labels {
 
 pub fn build<R: Runtime>(handle: &AppHandle<R>, language: Language) -> tauri::Result<Menu<R>> {
     let labels = Labels::of(language);
+    // 직접 만드는 항목. 모두 켜져 있고 단축키가 있다.
+    let item = |id: &str, label: &str, accelerator: &str| {
+        MenuItem::with_id(handle, id, label, true, Some(accelerator))
+    };
     Menu::with_items(
         handle,
         &[
@@ -78,7 +82,7 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>, language: Language) -> tauri::Re
                     &PredefinedMenuItem::hide(handle, None)?,
                     &PredefinedMenuItem::hide_others(handle, None)?,
                     &PredefinedMenuItem::separator(handle)?,
-                    &MenuItem::with_id(handle, QUIT_ID, labels.quit, true, Some("CmdOrCtrl+Q"))?,
+                    &item(QUIT_ID, labels.quit, "CmdOrCtrl+Q")?,
                 ],
             )?,
             &Submenu::with_items(
@@ -100,27 +104,9 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>, language: Language) -> tauri::Re
                 labels.view,
                 true,
                 &[
-                    &MenuItem::with_id(
-                        handle,
-                        ZOOM_IN_ID,
-                        labels.zoom_in,
-                        true,
-                        Some("CmdOrCtrl+="),
-                    )?,
-                    &MenuItem::with_id(
-                        handle,
-                        ZOOM_OUT_ID,
-                        labels.zoom_out,
-                        true,
-                        Some("CmdOrCtrl+-"),
-                    )?,
-                    &MenuItem::with_id(
-                        handle,
-                        ACTUAL_SIZE_ID,
-                        labels.actual_size,
-                        true,
-                        Some("CmdOrCtrl+0"),
-                    )?,
+                    &item(ZOOM_IN_ID, labels.zoom_in, "CmdOrCtrl+=")?,
+                    &item(ZOOM_OUT_ID, labels.zoom_out, "CmdOrCtrl+-")?,
+                    &item(ACTUAL_SIZE_ID, labels.actual_size, "CmdOrCtrl+0")?,
                     &PredefinedMenuItem::separator(handle)?,
                     &PredefinedMenuItem::fullscreen(handle, None)?,
                 ],
@@ -170,9 +156,5 @@ mod tests {
         assert_eq!(zoom_change(ZOOM_OUT_ID), Some(ZoomChange::Out));
         assert_eq!(zoom_change(ACTUAL_SIZE_ID), Some(ZoomChange::Reset));
         assert_eq!(zoom_change(QUIT_ID), None);
-        assert_eq!(
-            (ZOOM_IN_ID, ZOOM_OUT_ID, ACTUAL_SIZE_ID),
-            ("zoom_in", "zoom_out", "actual_size")
-        );
     }
 }

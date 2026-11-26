@@ -69,7 +69,7 @@ const QUERY_HISTORY: &str = "CREATE TABLE IF NOT EXISTS query_history (
      );
      CREATE INDEX IF NOT EXISTS query_history_project ON query_history (project_dir, id);";
 
-/// 프로젝트와 상관없는 앱의 값. 지금은 `zoom_level` 하나다.
+/// 프로젝트와 상관없는 앱의 값. 정수 값만 둔다. 지금은 `zoom_level` 하나다.
 const PREFERENCES: &str = "CREATE TABLE IF NOT EXISTS preferences (
          key TEXT PRIMARY KEY,
          value INTEGER NOT NULL
