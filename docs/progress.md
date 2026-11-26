@@ -343,6 +343,7 @@
 
 ### 2026-11-26
 
+- 앱 아이콘을 사용자가 준 로고(친칠라와 DB)로 바꿈. 로고를 흰 rounded square(1024 canvas에 824 body, macOS icon grid)에 얹은 원본을 `src-tauri/app-icon.png`에 두고, `pnpm tauri icon`으로 만든 것 중 `tauri.conf.json`이 쓰는 5개 파일만 `src-tauri/icons/`에 넣음. 다시 만들 때는 `pnpm tauri icon src-tauri/app-icon.png -o <임시 폴더>` 뒤 같은 5개를 복사한다
 - branch `m11-zoom`을 main에 fast-forward로 합치고 branch를 지움
 - M11 구현(branch `m11-zoom`): `ZoomLevel`(`fc399ca`), 앱 저장소 schema 3과 `App::change_zoom`(`18ecdd1`), View menu와 창 배율(Task 3). 계획은 [M11](plans/M11-zoom.md)
 - M11 앱 확인(`.app`, `scripts/build-app.sh --debug`, 한글 2벌식 입력기가 켜진 상태, key는 `CGEvent.postToPid`): `Cmd+=` 두 번으로 1.44배가 되고 에디터에 `=`가 들어가지 않음, 저장소 `preferences.zoom_level` 2. `Cmd+-`로 1, `Cmd+0`으로 0이 되고 화면이 처음 screenshot과 같음. 2단계로 키운 채 `Cmd+Q` 뒤 다시 열면 같은 크기로 열림. `Shift+Cmd+=`는 아무 일도 없음(결정 기록)
