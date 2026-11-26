@@ -1,7 +1,7 @@
 //! 앱 command의 단축키. 기본값은 기획서 4.10이고 전역 설정의 `[shortcuts]`로 바꾼다.
 
 /// app menu가 쓰는 키. command에 줄 수 없다.
-pub const MENU_KEYS: [&str; 11] = [
+pub const MENU_KEYS: [&str; 14] = [
     "Cmd+Q",
     "Cmd+H",
     "Opt+Cmd+H",
@@ -13,6 +13,9 @@ pub const MENU_KEYS: [&str; 11] = [
     "Cmd+Z",
     "Shift+Cmd+Z",
     "Ctrl+Cmd+F",
+    "Cmd+=",
+    "Cmd+-",
+    "Cmd+0",
 ];
 
 /// 단축키를 둘 수 있는 command.
@@ -492,6 +495,16 @@ mod tests {
             merge_keymap(vec![(Command::Run, parse("Cmd+Q"))]),
             Err("shortcuts.run: Cmd+Q is an app menu key".into())
         );
+        assert_eq!(
+            merge_keymap(vec![(Command::Run, parse("Cmd+="))]),
+            Err("shortcuts.run: Cmd+= is an app menu key".into())
+        );
+        for zoom in ["Cmd+-", "Cmd+0"] {
+            assert!(
+                merge_keymap(vec![(Command::Explain, parse(zoom))]).is_err(),
+                "{zoom}"
+            );
+        }
         for menu in MENU_KEYS {
             let shortcut = parse(menu);
             assert!(

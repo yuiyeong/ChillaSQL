@@ -98,23 +98,23 @@
 - Consumes: Task 1의 `ZoomChange`, `ZoomLevel::factor`, Task 2의 `App::zoom_level`, `App::change_zoom`
 - Produces: `menu::zoom_change(id: &str) -> Option<ZoomChange>`, menu id 상수 `ZOOM_IN_ID = "zoom_in"`, `ZOOM_OUT_ID = "zoom_out"`, `ACTUAL_SIZE_ID = "actual_size"`
 
-- [ ] **Step 1: test를 쓴다**
+- [x] **Step 1: test를 쓴다**
   - `menu.rs` `labels_follow_the_language`에 `zoom_in`, `zoom_out`, `actual_size` label을 더한다(en `Zoom In`/`Zoom Out`/`Actual Size`, ko `확대`/`축소`/`실제 크기`)
   - `menu.rs` `zoom_items_map_to_changes`: `zoom_change("zoom_in") == Some(In)`, `"zoom_out"` → `Out`, `"actual_size"` → `Reset`, `"quit"` → `None`
   - `shortcuts.rs`: `MENU_KEYS`의 길이를 14로 바꾸면 `merge_rejects_conflicts_and_menu_keys`가 새 키(`Cmd+=`, `Cmd+-`, `Cmd+0`)도 검사한다. `[shortcuts] run = "Cmd+="`가 `shortcuts.run: Cmd+= is an app menu key` 오류인지 한 줄 더한다
-- [ ] **Step 2: `cargo test -p chillasql menu` 와 `cargo test -p chilla-core shortcuts` 실행, 실패 확인** (crate 이름은 `src-tauri/Cargo.toml`의 `name`을 쓴다)
-- [ ] **Step 3: 구현**
+- [x] **Step 2: `cargo test -p chillasql menu` 와 `cargo test -p chilla-core shortcuts` 실행, 실패 확인** (crate 이름은 `src-tauri/Cargo.toml`의 `name`을 쓴다)
+- [x] **Step 3: 구현**
   - View submenu: Zoom In(`CmdOrCtrl+=`), Zoom Out(`CmdOrCtrl+-`), Actual Size(`CmdOrCtrl+0`), separator, fullscreen. 모듈 doc 주석에 View 항목을 적는다.
   - `on_menu_event`: `zoom_change(id)`가 있으면 `tauri::async_runtime::spawn`에서 `core.change_zoom(change)`를 부르고 `main` 창에 `set_zoom(level.factor())`.
   - `setup`: `app.manage(core)` 앞에서 `tauri::async_runtime::block_on(core.zoom_level())`로 읽어 `main` 창에 `set_zoom`. 1배면 부르지 않는다.
-- [ ] **Step 4: `pnpm check` 통과 확인**
-- [ ] **Step 5: 앱 확인** (`scripts/build-app.sh --debug`, 진행상황 "앱 동작 확인 방법")
+- [x] **Step 4: `pnpm check` 통과 확인**
+- [x] **Step 5: 앱 확인** (`scripts/build-app.sh --debug`, 진행상황 "앱 동작 확인 방법")
   - `Cmd+=` 두 번 → 글자와 화면이 커짐, `Cmd+-` → 한 단계 작아짐, `Cmd+0` → 처음 크기
   - SQL 에디터에 focus가 있을 때도 같음(에디터에 `=`나 `-`가 입력되지 않음)
   - 한글 입력기가 켜진 상태에서 key code로 `Cmd+=`(key code 24)을 보내도 커짐
   - 키운 채 앱을 끝내고 다시 열면 키운 크기로 열림
   - `Shift+Cmd+=`가 확대되는지 본다. 안 되면 화면의 `useShortcuts`가 아니라 menu 쪽에서 받을 방법을 찾고, 없으면 결정 기록에 남긴다
-- [ ] **Step 6: 문서**
+- [x] **Step 6: 문서**
   - 기획서 4.10 표에 행 `| 화면 크기 | View menu의 Zoom In Cmd+=, Zoom Out Cmd+-, Actual Size Cmd+0. 한 단계 1.2배, -3단계(0.58배)부터 5단계(2.49배)까지. 앱 저장소에 남아 다시 열어도 유지 |`, "app menu의 키 11개" 목록을 14개로 고친다
   - `docs/milestones.md`에 M11, `docs/progress.md`의 마일스톤 표와 결정 기록(menu로 받는 이유, 1.2배 단계)
-- [ ] **Step 7: commit** `feat: Cmd+=, Cmd+-, Cmd+0으로 화면을 확대하고 축소함`
+- [x] **Step 7: commit** `feat: Cmd+=, Cmd+-, Cmd+0으로 화면을 확대하고 축소함`

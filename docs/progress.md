@@ -1,11 +1,11 @@
 # ChillaSQL 진행상황
 
-마지막 갱신: 2026-11-20
+마지막 갱신: 2026-11-26
 
 ## 지금
 
-- **진행 중**: 없음(M10 결과 표 확장이 2026-11-20에 끝남, [M10](plans/M10-result-table-extensions.md)). Task 12 앱 확인 9개가 모두 통과함(작업 로그 2026-11-20). M10으로 4단계 마일스톤(M7–M10)이 모두 끝났다
-- **작업 위치**: main. branch `m10-result-table-extensions`를 2026-11-21에 fast-forward로 합치고 지움. origin/main은 `c752404`이고 그 뒤의 commit은 push하지 않았다
+- **진행 중**: 없음(M11 화면 확대·축소가 2026-11-26에 끝남, [M11](plans/M11-zoom.md)). code review를 마치면 branch `m11-zoom`을 main에 합친다
+- **작업 위치**: branch `m11-zoom`. M10 branch는 2026-11-21에 main에 fast-forward로 합치고 지움. origin/main은 `c752404`이고 그 뒤의 commit은 push하지 않았다
 - **디자인 기준**: [docs/design](design/README.md)의 캔버스 사본과 D2Coding. M4부터 화면은 이것을 따른다
 - **다음 할 일**: 기획서 8장의 4단계 완료 기준("기획서 4장의 모든 기능 동작")을 확인하고 branch `m10-result-table-extensions`를 합친다. 4단계까지 며칠 실제로 써 본다. 사용자에게 부탁할 것(computer use로 만들 수 없음): 셀 editor에서 한글을 조합하는 중에 `Enter`와 단축키를 누르면 글자만 확정되고 셀이 확정되거나 단축키가 실행되지 않는지, 파라미터 dialog의 한글 IME 확인. 기획서 8장대로 3단계를 며칠 실제로 써 본다(완료 기준: 하루 업무를 DataGrip 없이 처리). 부하가 걸리면 가끔 실패하는 test(`tunnel_process` 몇 개, `ten_thousand_statements_split_within_100ms`, `first_500_rows_of_a_million_arrive_within_100ms`, vitest `aliased_columns_come_from_the_aliased_table`)를 따로 손본다. 터널 test 몇 개는 동작이 망가지면 실패 대신 멈춘다(작업 로그 M5 Task 4, 7). 사용자가 시간 제한을 넣지 않기로 함. 알려진 것: 긴 줄을 가로로 scroll하면 줄 번호 gutter가 사라진다. 좁은 열(`id`)을 정렬하면 `↑`/`↓`가 자리를 차지해 header의 이름과 type이 `i…`, `big…`로 잘린다(M10 앱 확인)
 - **앱 동작 확인 방법** (M3 Task 13, M4 Task 1, M4 Task 13에서 확인한 것)
@@ -42,6 +42,7 @@
 | M8 에디터·실행 편의 | 3 | 완료 | [M8](plans/M8-editor-run.md) | 2026-11-20 | 2026-11-20 |
 | M9 쿼리 도구 | 4 | 완료 | [M9](plans/M9-query-tools.md) | 2026-11-20 | 2026-11-20 |
 | M10 결과 표 확장 | 4 | 완료 | [M10](plans/M10-result-table-extensions.md) | 2026-11-20 | 2026-11-20 |
+| M11 화면 확대·축소 | - | 완료 | [M11](plans/M11-zoom.md) | 2026-11-26 | 2026-11-26 |
 
 ## 결정 기록
 
@@ -330,10 +331,20 @@
 | 2026-11-20 | M10 | CSV 내보내기는 `COPY … CSV HEADER`와 값이 정확히 같음. `=`, `+`, `-`, `@`로 시작하는 값에 `'`를 붙이지 않음. 필요하면 나중에 "스프레드시트용" 옵션을 추가함 | 스프레드시트가 그런 값을 수식으로 읽을 수 있으나, `psql \copy`로 다시 넣으면 같은 값이 되는 것이 내보내기의 기준임 |
 | 2026-11-20 | M10 | 단축키 구현: `CommandId`를 `shared/api/types.ts`로 옮김. 버튼의 aria-label 문구(`toolbar.reformat`, `tabs.new`)가 `{keys}`로 바뀐 키를 따름. OS나 CodeMirror가 가로채는 chord(`Shift+Cmd+3/4/5`, `Cmd+F` 등)는 오류 없이 받아들임. Rust와 TS에 key 이름 표가 따로 있고 각자 test로 기획서의 값을 확인함 | `CommandId`를 화면의 여러 feature가 쓰므로 shared로 옮김. 가로채는 chord는 막을 수 있는 목록을 따로 관리하지 않고 받아들임. Rust와 TS가 각자 표를 두는 대신 test가 기획서의 값과 맞는지 확인함 |
 | 2026-11-20 | M10 | 정렬 쪽: 정렬을 바꾸면 행 범위 선택은 결과 행 번호의 anchor/focus를 보이는 위치로 다시 셈. `aria-rowindex`는 결과 행 번호를 따름 | 행 범위 선택과 복사는 보이는 순서를 따르고(위 정렬 줄) 행 번호 열은 결과의 행 번호를 보이므로, 선택의 끝 두 행은 결과 행 번호로 기억하고 `aria-rowindex`도 같은 번호를 씀 |
+| 2026-11-26 | M11 | 화면 확대·축소는 View menu 항목(Zoom In `Cmd+=`, Zoom Out `Cmd+-`, Actual Size `Cmd+0`)이 받아 webview의 zoom(`WebviewWindow::set_zoom`)을 바꿈. 한 단계 1.2배, -3~5단계. `MENU_KEYS`에 세 키를 더해 `[shortcuts]`에 줄 수 없게 함 | menu가 받으면 에디터 focus와 한글 입력기에 상관없고 화면 code가 없음. 1.2배는 VS Code의 `window.zoomLevel`과 같음. 5단계(2.49배)면 기본 창이 607px 폭이 되어 더 키울 이유가 없음 |
+| 2026-11-26 | M11 | 확대 단계는 앱 전체에 하나이고 앱 저장소의 `preferences` table(schema 3)에 남김. 저장소를 쓰지 못해도 확대는 되고 다음 실행에 남지 않을 뿐임 | 프로젝트별로 두지 않는 것은 사용자 결정. 전역 설정 파일은 앱이 쓰지 않으므로(5장) 저장소에 둠 |
+| 2026-11-26 | M11 | `Shift+Cmd+=`는 확대하지 않음 | menu accelerator `Cmd+=`는 Shift가 붙은 키를 받지 않음(앱 확인). 받으려면 menu 항목을 하나 더 두거나 화면이 keydown을 받아 Rust에 넘겨야 함 |
 
 ## 작업 로그
 
 최신 항목이 위에 온다.
+
+### 2026-11-26
+
+- M11 구현(branch `m11-zoom`): `ZoomLevel`(`fc399ca`), 앱 저장소 schema 3과 `App::change_zoom`(`18ecdd1`), View menu와 창 배율(Task 3). 계획은 [M11](plans/M11-zoom.md)
+- M11 앱 확인(`.app`, `scripts/build-app.sh --debug`, 한글 2벌식 입력기가 켜진 상태, key는 `CGEvent.postToPid`): `Cmd+=` 두 번으로 1.44배가 되고 에디터에 `=`가 들어가지 않음, 저장소 `preferences.zoom_level` 2. `Cmd+-`로 1, `Cmd+0`으로 0이 되고 화면이 처음 screenshot과 같음. 2단계로 키운 채 `Cmd+Q` 뒤 다시 열면 같은 크기로 열림. `Shift+Cmd+=`는 아무 일도 없음(결정 기록)
+- 주의: 새 빌드가 앱 저장소를 schema 3으로 올리면 그 전 빌드(`/Applications`에 설치된 앱 포함)는 모르는 버전이라 저장소를 열지 않고 최근 프로젝트, 탭 복원, 쿼리 기록 없이 시작한다. 설치된 앱을 새 빌드로 바꾸면 된다. 앱 확인 전에 저장소를 백업했다가 확인 뒤 되돌려서 지금 파일은 schema 2다
+- `pnpm check`에서 `tunnel_process`(변경 전 commit에서도 4번 중 2번 실패)와 `transactions`의 `commit_reports_a_deferred_constraint_error`(2초 timeout, 단독으로는 통과)가 가끔 실패함. 알려진 flaky test
 
 ### 2026-11-20
 

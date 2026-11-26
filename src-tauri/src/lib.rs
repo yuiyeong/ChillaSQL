@@ -5,13 +5,13 @@ mod menu;
 use std::sync::Arc;
 
 use chilla_core::application::AppStore;
-use chilla_core::domain::Settings;
+use chilla_core::domain::{Settings, ZoomLevel};
 use chilla_core::infrastructure::{
     FsSqlFileStore, KeychainPasswordStore, PgConnector, PgQueryInspector, PgQuerySplitter,
     ShellTunnelRunner, SqliteAppStore, TomlProjectStore, load_settings, settings_path,
 };
 use commands::{CoreApp, LoadedSettings, TunnelEventDto};
-use tauri::{Emitter, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
 /// 화면이 터널 상태를 받는 event 이름.
 const TUNNEL_EVENT: &str = "tunnel";
@@ -28,6 +28,16 @@ fn open_store(handle: &tauri::AppHandle) -> Result<Arc<dyn AppStore>, String> {
     Ok(Arc::new(store))
 }
 
+/// 창에 확대 단계를 적용한다. 창이 없거나 실패하면 배율은 그대로다.
+fn apply_zoom(app: &AppHandle, level: ZoomLevel) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if let Err(error) = window.set_zoom(level.factor()) {
+        eprintln!("확대 배율을 바꾸지 못했다: {error}");
+    }
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -36,6 +46,12 @@ pub fn run() {
         .on_menu_event(|app, event| {
             if event.id() == menu::QUIT_ID {
                 let _ = app.emit(QUIT_REQUESTED_EVENT, ());
+            } else if let Some(change) = menu::zoom_change(event.id().as_ref()) {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let level = app.state::<CoreApp>().change_zoom(change).await;
+                    apply_zoom(&app, level);
+                });
             }
         })
         // 창 닫기 button도 화면이 확인한 뒤에만 끝낸다.
@@ -83,6 +99,11 @@ pub fn run() {
                 limits,
                 store,
             );
+            // 지난번 확대 단계로 연다. 1배면 webview를 건드리지 않는다.
+            let zoom = tauri::async_runtime::block_on(core.zoom_level());
+            if zoom != ZoomLevel::default() {
+                apply_zoom(app.handle(), zoom);
+            }
             app.manage(core);
             Ok(())
         })
