@@ -47,11 +47,11 @@ pub fn run() {
             if event.id() == menu::QUIT_ID {
                 let _ = app.emit(QUIT_REQUESTED_EVENT, ());
             } else if let Some(change) = menu::zoom_change(event.id().as_ref()) {
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    let level = app.state::<CoreApp>().change_zoom(change).await;
-                    apply_zoom(&app, level);
-                });
+                // menu event는 main thread에서 하나씩 온다. task로 넘기지 않고 여기서 끝까지
+                // 처리해야 연달아 누른 키가 누른 순서대로 창에 반영된다(저장은 1ms 안팎).
+                let level =
+                    tauri::async_runtime::block_on(app.state::<CoreApp>().change_zoom(change));
+                apply_zoom(app, level);
             }
         })
         // 창 닫기 button도 화면이 확인한 뒤에만 끝낸다.

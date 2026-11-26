@@ -101,7 +101,7 @@
 - [x] **Step 1: test를 쓴다**
   - `menu.rs` `labels_follow_the_language`에 `zoom_in`, `zoom_out`, `actual_size` label을 더한다(en `Zoom In`/`Zoom Out`/`Actual Size`, ko `확대`/`축소`/`실제 크기`)
   - `menu.rs` `zoom_items_map_to_changes`: `zoom_change("zoom_in") == Some(In)`, `"zoom_out"` → `Out`, `"actual_size"` → `Reset`, `"quit"` → `None`
-  - `shortcuts.rs`: `MENU_KEYS`의 길이를 14로 바꾸면 `merge_rejects_conflicts_and_menu_keys`가 새 키(`Cmd+=`, `Cmd+-`, `Cmd+0`)도 검사한다. `[shortcuts] run = "Cmd+="`가 `shortcuts.run: Cmd+= is an app menu key` 오류인지 한 줄 더한다
+  - `shortcuts.rs`: `MENU_KEYS`의 길이를 14로 바꾸면 `merge_rejects_conflicts_and_menu_keys`가 새 키(`Cmd+=`, `Cmd+-`, `Cmd+0`)도 검사한다. `[shortcuts] run = "Cmd+="`가 `shortcuts.run: Cmd+= is an app menu key` 오류인지 한 줄 더한다(simplify에서 지움. 바로 아래의 `for menu in MENU_KEYS` loop가 새 키까지 검사한다)
 - [x] **Step 2: `cargo test -p chillasql menu` 와 `cargo test -p chilla-core shortcuts` 실행, 실패 확인** (crate 이름은 `src-tauri/Cargo.toml`의 `name`을 쓴다)
 - [x] **Step 3: 구현**
   - View submenu: Zoom In(`CmdOrCtrl+=`), Zoom Out(`CmdOrCtrl+-`), Actual Size(`CmdOrCtrl+0`), separator, fullscreen. 모듈 doc 주석에 View 항목을 적는다.
