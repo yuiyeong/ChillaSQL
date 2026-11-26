@@ -1,7 +1,7 @@
 //! 앱 내부 저장소. `<app_data_dir>/chilla.sqlite3` 한 파일이다.
 //!
-//! schema 버전은 `PRAGMA user_version`에 둔다. 0이면 새 파일이라 table을 만들고 2로 올린다.
-//! 1(M8)이면 쿼리 기록 table만 더해 2로 올린다.
+//! schema 버전은 `PRAGMA user_version`에 둔다. 0이면 새 파일이라 table을 만들고 3으로 올린다.
+//! 1(M8)이면 쿼리 기록과 설정 값 table을, 2(M9)이면 설정 값 table만 더해 3으로 올린다.
 //! 모르는 버전이면 열지 않는다(더 새 앱이 만든 파일을 옛 앱이 고치지 않게).
 
 use std::path::Path;
@@ -12,7 +12,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::application::{AppStore, HistoryEntry, NewHistoryEntry, RecentProject, StoreError};
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 const MAX_RECENT: i64 = 10;
 /// 프로젝트마다 남기는 쿼리 기록의 수.
 const MAX_HISTORY: i64 = 10_000;
@@ -69,11 +69,20 @@ const QUERY_HISTORY: &str = "CREATE TABLE IF NOT EXISTS query_history (
      );
      CREATE INDEX IF NOT EXISTS query_history_project ON query_history (project_dir, id);";
 
+/// 프로젝트와 상관없는 앱의 값. 지금은 `zoom_level` 하나다.
+const PREFERENCES: &str = "CREATE TABLE IF NOT EXISTS preferences (
+         key TEXT PRIMARY KEY,
+         value INTEGER NOT NULL
+     );";
+
+const ZOOM_LEVEL_KEY: &str = "zoom_level";
+
 fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
     let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
     let tables: &[&str] = match version {
-        0 => &[RECENT_AND_WORKSPACES, QUERY_HISTORY],
-        1 => &[QUERY_HISTORY],
+        0 => &[RECENT_AND_WORKSPACES, QUERY_HISTORY, PREFERENCES],
+        1 => &[QUERY_HISTORY, PREFERENCES],
+        2 => &[PREFERENCES],
         SCHEMA_VERSION => return Ok(()),
         other => {
             return Err(StoreError {
@@ -224,5 +233,24 @@ impl AppStore for SqliteAppStore {
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    fn zoom_level(&self) -> Result<Option<i64>, StoreError> {
+        self.connection()
+            .query_row(
+                "SELECT value FROM preferences WHERE key = ?1",
+                [ZOOM_LEVEL_KEY],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(Into::into)
+    }
+
+    fn save_zoom_level(&self, level: i64) -> Result<(), StoreError> {
+        self.connection().execute(
+            "INSERT OR REPLACE INTO preferences (key, value) VALUES (?1, ?2)",
+            params![ZOOM_LEVEL_KEY, level],
+        )?;
+        Ok(())
     }
 }

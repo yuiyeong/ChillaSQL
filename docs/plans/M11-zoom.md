@@ -70,21 +70,21 @@
   - `App::zoom_level(&self) -> ZoomLevel` (async. 저장된 값, 없거나 읽지 못하면 기본값. 읽은 값은 `App`이 기억한다)
   - `App::change_zoom(&self, change: ZoomChange) -> ZoomLevel` (async. 기억한 값(처음이면 `zoom_level`)에 `apply`하고 저장한 뒤 새 단계를 돌려준다. 저장 실패는 `eprintln!`만 하고 단계는 바뀐다)
 
-- [ ] **Step 1: sqlite test를 쓴다** (`sqlite_store.rs`의 test)
+- [x] **Step 1: sqlite test를 쓴다** (`sqlite_store.rs`의 test)
   - `zoom_level_round_trips`: 새 파일에서 `zoom_level()`이 `None`, `save_zoom_level(2)` 뒤 `Some(2)`, 다시 `save_zoom_level(-1)` 뒤 `Some(-1)`, 파일을 다시 열어도 `Some(-1)`
   - `migrates_version_2_files`: `user_version = 2`이고 v2 table(`RECENT_AND_WORKSPACES`, `QUERY_HISTORY`)과 최근 프로젝트 한 줄이 있는 파일을 열면 `user_version == 3`, 최근 프로젝트가 그대로이고 `zoom_level()`이 `None`
   - 기존 버전 test(0, 1, 모르는 버전)의 기대 버전을 3으로 고친다
-- [ ] **Step 2: App test를 쓴다** (`app.rs`의 test, `FakeStore` 사용)
+- [x] **Step 2: App test를 쓴다** (`app.rs`의 test, `FakeStore` 사용)
   - `zoom_level_reads_the_store`: store에 3을 저장해 두면 `zoom_level().await.value() == 3`
   - `change_zoom_steps_in_order`: `change_zoom(In)`을 세 번 동시에(`tokio::join!`) 부르면 돌려받은 값이 {1, 2, 3}이고 store의 값이 `Some(3)`
   - `change_zoom_without_a_store_still_changes`: store 없이 만든 App에서 `change_zoom(In).await.value() == 1`
   - `change_zoom_survives_a_failing_store`: `store.fail(true)` 뒤 `change_zoom(Out).await.value() == -1`
-- [ ] **Step 3: `cargo test -p chilla-core zoom` 실행, compile 실패 확인**
-- [ ] **Step 4: 구현**
+- [x] **Step 3: `cargo test -p chilla-core zoom` 실행, compile 실패 확인**
+- [x] **Step 4: 구현**
   - table: `CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value INTEGER NOT NULL);`, key는 `'zoom_level'`. migrate: 0 → 세 table 모두, 1 → `QUERY_HISTORY` + `PREFERENCES`, 2 → `PREFERENCES`. 파일 맨 위 doc 주석의 버전 설명도 고친다.
   - `App`에 `zoom: tokio::sync::Mutex<Option<ZoomLevel>>`를 두고, `change_zoom`은 lock을 쥔 채 저장까지 끝내 동시 호출을 차례로 처리한다.
-- [ ] **Step 5: `cargo test -p chilla-core` 통과 확인**
-- [ ] **Step 6: commit** `feat: 화면 확대 단계를 앱 저장소에 남김`
+- [x] **Step 5: `cargo test -p chilla-core` 통과 확인**
+- [x] **Step 6: commit** `feat: 화면 확대 단계를 앱 저장소에 남김`
 
 ### Task 3: View menu와 창 배율
 

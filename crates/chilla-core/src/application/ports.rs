@@ -352,6 +352,11 @@ pub trait AppStore: Send + Sync {
         words: &[String],
         limit: usize,
     ) -> Result<Vec<HistoryEntry>, StoreError>;
+    /// 창의 확대 단계([`ZoomLevel::value`]). 저장한 적이 없으면 `None`이다.
+    ///
+    /// [`ZoomLevel::value`]: crate::domain::ZoomLevel::value
+    fn zoom_level(&self) -> Result<Option<i64>, StoreError>;
+    fn save_zoom_level(&self, level: i64) -> Result<(), StoreError>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

@@ -497,6 +497,7 @@ pub(crate) struct FakeStore {
     recent: Mutex<Vec<RecentProject>>,
     workspaces: Mutex<HashMap<PathBuf, (String, i64)>>,
     history: Mutex<Vec<(PathBuf, HistoryEntry)>>,
+    zoom: Mutex<Option<i64>>,
     fail: AtomicBool,
 }
 
@@ -593,5 +594,16 @@ impl AppStore for FakeStore {
             .map(|(_, e)| e.clone())
             .collect();
         Ok(found)
+    }
+
+    fn zoom_level(&self) -> Result<Option<i64>, StoreError> {
+        self.check()?;
+        Ok(*self.zoom.lock().unwrap())
+    }
+
+    fn save_zoom_level(&self, level: i64) -> Result<(), StoreError> {
+        self.check()?;
+        *self.zoom.lock().unwrap() = Some(level);
+        Ok(())
     }
 }

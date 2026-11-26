@@ -22,7 +22,7 @@ use crate::domain::{
     ApplyResult, Catalog, ConnectionProfile, Danger, EditTable, EndResult, FileStamp,
     ParameterSpan, Password, ProfileError, Project, QueryId, QueryLimits, SessionId, SessionInfo,
     SessionState, SqlFile, SqlPath, SqlPathError, StatementSpan, TableDetails, TxEnd, TxMode,
-    TypeInfo, WriteMode, render_ddl,
+    TypeInfo, WriteMode, ZoomChange, ZoomLevel, render_ddl,
 };
 
 /// 쿼리 기록 검색이 돌려주는 최대 개수.
@@ -96,6 +96,9 @@ pub struct App<C: Connector, T: TunnelRunner> {
     limits: QueryLimits,
     /// 최근 프로젝트와 탭 snapshot. 저장소 파일을 열지 못했으면 `None`이다.
     store: Option<Arc<dyn AppStore>>,
+    /// 창의 확대 단계. 처음 물을 때 저장소에서 읽는다. lock을 쥔 채 저장까지 해서
+    /// 연달아 누른 키가 한 단계씩 차례로 반영된다.
+    zoom: Mutex<Option<ZoomLevel>>,
 }
 
 /// 스키마 트리와 자동완성의 catalog를 읽는 연결. 탭 세션과 따로 열고, 같은 접속의 터널을 함께 쓴다.
@@ -153,6 +156,7 @@ impl<C: Connector, T: TunnelRunner> App<C, T> {
             save_lock: Mutex::new(()),
             limits,
             store,
+            zoom: Mutex::new(None),
         }
     }
 
@@ -236,6 +240,45 @@ impl<C: Connector, T: TunnelRunner> App<C, T> {
         let dir = self.open_project_dir(dir).await?;
         let words: Vec<String> = query.split_whitespace().map(str::to_string).collect();
         Ok(blocking(move || store.search_history(&dir, &words, HISTORY_SEARCH_LIMIT)).await?)
+    }
+
+    /// 창의 확대 단계. 저장한 적이 없거나 저장소를 읽지 못하면 기본값(1배)이다.
+    pub async fn zoom_level(&self) -> ZoomLevel {
+        let mut zoom = self.zoom.lock().await;
+        self.current_zoom(&mut zoom).await
+    }
+
+    /// 확대 단계를 바꾸고 저장한다. 저장하지 못해도 바뀐 단계를 돌려준다(다음 실행에만 남지 않는다).
+    pub async fn change_zoom(&self, change: ZoomChange) -> ZoomLevel {
+        let mut zoom = self.zoom.lock().await;
+        let level = self.current_zoom(&mut zoom).await.apply(change);
+        *zoom = Some(level);
+        if let Some(store) = self.store.clone() {
+            let value = level.value();
+            if let Err(error) = blocking(move || store.save_zoom_level(value)).await {
+                eprintln!("확대 단계를 저장하지 못했다: {error}");
+            }
+        }
+        level
+    }
+
+    /// 기억한 단계. 처음이면 저장소에서 읽어 기억한다.
+    async fn current_zoom(&self, zoom: &mut Option<ZoomLevel>) -> ZoomLevel {
+        if let Some(level) = *zoom {
+            return level;
+        }
+        let stored = match self.store.clone() {
+            Some(store) => blocking(move || store.zoom_level())
+                .await
+                .unwrap_or_else(|error| {
+                    eprintln!("확대 단계를 읽지 못했다: {error}");
+                    None
+                }),
+            None => None,
+        };
+        let level = stored.map(ZoomLevel::from_stored).unwrap_or_default();
+        *zoom = Some(level);
+        level
     }
 
     /// `dir`이 지금 열린 프로젝트의 디렉토리면 그것을 돌려준다.
@@ -2619,6 +2662,56 @@ COMMENT ON TABLE public.users IS 'people';"
     }
 
     #[tokio::test]
+    async fn zoom_level_reads_the_store() {
+        let f = fixture();
+        f.store.save_zoom_level(3).unwrap();
+
+        assert_eq!(f.app.zoom_level().await.value(), 3);
+    }
+
+    #[tokio::test]
+    async fn zoom_level_is_the_default_when_nothing_is_stored() {
+        let f = fixture();
+
+        assert_eq!(f.app.zoom_level().await, ZoomLevel::default());
+    }
+
+    #[tokio::test]
+    async fn change_zoom_steps_in_order() {
+        let f = fixture();
+
+        let (a, b, c) = tokio::join!(
+            f.app.change_zoom(ZoomChange::In),
+            f.app.change_zoom(ZoomChange::In),
+            f.app.change_zoom(ZoomChange::In),
+        );
+
+        let mut values = [a.value(), b.value(), c.value()];
+        values.sort();
+        assert_eq!(values, [1, 2, 3]);
+        assert_eq!(f.store.zoom_level(), Ok(Some(3)));
+        assert_eq!(f.app.zoom_level().await.value(), 3);
+    }
+
+    #[tokio::test]
+    async fn change_zoom_starts_from_the_stored_level() {
+        let f = fixture();
+        f.store.save_zoom_level(2).unwrap();
+
+        assert_eq!(f.app.change_zoom(ZoomChange::Out).await.value(), 1);
+        assert_eq!(f.store.zoom_level(), Ok(Some(1)));
+    }
+
+    #[tokio::test]
+    async fn change_zoom_survives_a_failing_store() {
+        let f = fixture();
+        f.store.fail(true);
+
+        assert_eq!(f.app.change_zoom(ZoomChange::Out).await.value(), -1);
+        assert_eq!(f.app.change_zoom(ZoomChange::Out).await.value(), -2);
+    }
+
+    #[tokio::test]
     async fn without_a_store_the_store_calls_fail_but_projects_open() {
         let projects = Arc::new(FakeProjects::default());
         projects.add("/p", &["local"]);
@@ -2647,5 +2740,7 @@ COMMENT ON TABLE public.users IS 'people';"
             app.save_workspace(p(), "{}".into()).await,
             Err(AppError::StoreUnavailable)
         );
+        assert_eq!(app.zoom_level().await, ZoomLevel::default());
+        assert_eq!(app.change_zoom(ZoomChange::In).await.value(), 1);
     }
 }

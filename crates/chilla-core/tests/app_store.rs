@@ -139,14 +139,14 @@ fn a_newer_version_is_refused() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("chilla.sqlite3");
     let connection = rusqlite::Connection::open(&path).unwrap();
-    connection.pragma_update(None, "user_version", 3).unwrap();
+    connection.pragma_update(None, "user_version", 4).unwrap();
     drop(connection);
 
     let error = SqliteAppStore::open(&path)
         .err()
         .expect("열리지 않아야 한다");
 
-    assert!(error.message.contains("version 3"), "{error}");
+    assert!(error.message.contains("version 4"), "{error}");
 }
 
 #[test]
@@ -176,12 +176,67 @@ fn upgrades_a_version_1_file() {
         .record_query(Path::new("/a"), &entry("select 1", 1))
         .unwrap();
     assert_eq!(search(&store, "/a", &[]).len(), 1);
+    assert_eq!(store.zoom_level().unwrap(), None);
     drop(store);
-    let connection = rusqlite::Connection::open(&path).unwrap();
-    let version: i64 = connection
+    assert_eq!(user_version(&path), 3);
+}
+
+fn user_version(path: &Path) -> i64 {
+    rusqlite::Connection::open(path)
+        .unwrap()
         .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap()
+}
+
+#[test]
+fn upgrades_a_version_2_file() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("chilla.sqlite3");
+    // M9가 만든 판 2 파일
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TABLE recent_projects (
+                 dir TEXT PRIMARY KEY, name TEXT NOT NULL, opened_at INTEGER NOT NULL
+             );
+             CREATE TABLE workspaces (
+                 dir TEXT PRIMARY KEY, snapshot TEXT NOT NULL, saved_at INTEGER NOT NULL
+             );
+             CREATE TABLE query_history (
+                 id INTEGER PRIMARY KEY, project_dir TEXT NOT NULL, connection TEXT NOT NULL,
+                 sql TEXT NOT NULL, executed_at INTEGER NOT NULL, elapsed_micros INTEGER NOT NULL
+             );
+             INSERT INTO recent_projects (dir, name, opened_at) VALUES ('/a', 'a', 100);
+             INSERT INTO query_history (project_dir, connection, sql, executed_at, elapsed_micros)
+                 VALUES ('/a', 'local', 'select 1', 1, 10);
+             PRAGMA user_version = 2;",
+        )
         .unwrap();
-    assert_eq!(version, 2);
+    drop(connection);
+
+    let store = SqliteAppStore::open(&path).unwrap();
+
+    assert_eq!(dirs(&store.recent_projects().unwrap()), ["/a"]);
+    assert_eq!(search(&store, "/a", &[]), ["select 1"]);
+    assert_eq!(store.zoom_level().unwrap(), None);
+    store.save_zoom_level(2).unwrap();
+    drop(store);
+    assert_eq!(user_version(&path), 3);
+}
+
+#[test]
+fn zoom_level_round_trips() {
+    let (_tmp, path, store) = open();
+    assert_eq!(store.zoom_level().unwrap(), None);
+
+    store.save_zoom_level(2).unwrap();
+    assert_eq!(store.zoom_level().unwrap(), Some(2));
+    store.save_zoom_level(-1).unwrap();
+    assert_eq!(store.zoom_level().unwrap(), Some(-1));
+
+    drop(store);
+    let store = SqliteAppStore::open(&path).unwrap();
+    assert_eq!(store.zoom_level().unwrap(), Some(-1));
 }
 
 fn entry(sql: &str, executed_at: i64) -> NewHistoryEntry {
