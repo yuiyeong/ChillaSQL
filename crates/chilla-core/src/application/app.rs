@@ -315,7 +315,9 @@ impl<C: Connector, T: TunnelRunner> App<C, T> {
     /// 같은 이름의 접속이 없었거나 연결 대상이 바뀌면 저장된 비밀번호를 파일을 쓰기 *전에*
     /// 지운다(`test_connection`과 같은 규칙). 새 대상이 파일에 적힌 채 옛 비밀번호가 키체인에
     /// 남으면 다음에 프로젝트를 열 때 옛 비밀번호가 새 대상으로 가기 때문이다. 지우지 못하면
-    /// 파일을 쓰지 않는다. `password`가 있으면 파일을 쓴 뒤에 저장한다. 대상이 같고
+    /// `password`로 덮어쓰고(덮어쓴 뒤 파일을 쓰지 못하면 옛 비밀번호로 되돌린다),
+    /// `password`가 없거나 덮어쓰지도 못하면 파일을 쓰지 않는다. 그 밖에는 `password`가
+    /// 있으면 파일을 쓴 뒤에 저장한다. 대상이 같고
     /// `password`가 없을 때만 키체인을 건드리지 않는다.
     ///
     /// 쓰는 동안 프로젝트가 다시 열렸으면 열린 프로젝트는 바꾸지 않고 `ProjectChanged`를
@@ -345,14 +347,31 @@ impl<C: Connector, T: TunnelRunner> App<C, T> {
             )
         };
 
-        if target_changed {
+        let (password, overwritten) = if target_changed {
             let passwords = self.passwords.clone();
             let key = key.clone();
-            blocking(move || passwords.delete(&key)).await?;
-        }
+            match blocking(move || forget_or_overwrite(&*passwords, &key, password)).await? {
+                Forgotten::Deleted(password) => (password, None),
+                Forgotten::Overwritten(previous) => (None, previous),
+            }
+        } else {
+            (password, None)
+        };
 
         let projects = self.projects.clone();
-        let project = blocking(move || projects.save_connection(&dir, &profile)).await?;
+        let saved = blocking(move || projects.save_connection(&dir, &profile)).await;
+        let project = match saved {
+            Ok(project) => project,
+            Err(error) => {
+                // 파일에는 옛 대상이 남았다. 덮어쓴 비밀번호가 그 대상으로 가지 않게 되돌린다.
+                // 되돌리지 못해도 돌려줄 오류는 파일을 쓰지 못한 것이다.
+                if let Some(previous) = overwritten {
+                    let passwords = self.passwords.clone();
+                    let _ = blocking(move || passwords.set(&key, &previous)).await;
+                }
+                return Err(error.into());
+            }
+        };
 
         let reloaded = {
             let mut state = self.state.lock().await;
@@ -897,6 +916,32 @@ async fn close_entry<T: TunnelRunner>(entry: SessionEntry, tunnels: Tunnels<T>) 
     entry.handle.close().await;
     if let Some(lease) = entry.tunnel {
         tunnels.release(lease).await;
+    }
+}
+
+/// [`forget_or_overwrite`]가 옛 비밀번호를 치운 방법.
+enum Forgotten {
+    /// 지웠다. 아직 저장하지 않은 비밀번호를 담는다.
+    Deleted(Option<Password>),
+    /// 지우지 못해 새 비밀번호로 덮어썼다. 덮어쓰기 전의 비밀번호를 담는다.
+    Overwritten(Option<Password>),
+}
+
+/// `key`의 비밀번호를 지운다. 지우지 못하면 `password`로 덮어쓴다. macOS 키체인은 항목을 만든
+/// binary만 지울 수 있어, 다시 빌드한 앱은 옛 항목을 지우지 못해도 읽고 덮어쓸 수는 있다.
+fn forget_or_overwrite(
+    passwords: &dyn PasswordStore,
+    key: &PasswordKey,
+    password: Option<Password>,
+) -> Result<Forgotten, PasswordStoreError> {
+    match (passwords.delete(key), password) {
+        (Ok(()), password) => Ok(Forgotten::Deleted(password)),
+        (Err(_), Some(password)) => {
+            let previous = passwords.get(key)?;
+            passwords.set(key, &password)?;
+            Ok(Forgotten::Overwritten(previous))
+        }
+        (Err(error), None) => Err(error),
     }
 }
 
@@ -1763,6 +1808,63 @@ mod tests {
         moved.host = "db.internal".into();
 
         let result = f.app.save_connection(moved, None).await;
+
+        assert!(matches!(result, Err(AppError::PasswordStore(_))));
+        assert!(f.projects.saved().is_empty());
+    }
+
+    /// macOS 키체인은 항목을 만든 binary만 그 항목을 지울 수 있다. 다시 빌드한 앱은 옛 항목을
+    /// 지우지 못하지만 덮어쓸 수는 있다.
+    #[tokio::test]
+    async fn save_connection_overwrites_a_password_it_cannot_forget() {
+        let key = PasswordKey {
+            project_dir: "/p".into(),
+            connection: "analytics".into(),
+        };
+        let f = opened().await;
+        f.passwords.set(&key, &pw("leftover")).unwrap();
+        f.passwords.fail_deletes(true);
+
+        f.app
+            .save_connection(profile("analytics"), Some(pw("new")))
+            .await
+            .unwrap();
+
+        assert_eq!(f.projects.saved().len(), 1);
+        assert_eq!(f.passwords.get(&key).unwrap().unwrap().expose(), "new");
+    }
+
+    /// 덮어쓴 뒤 파일을 쓰지 못하면 파일에는 옛 대상이 남는다. 새 비밀번호가 옛 대상으로 가면
+    /// 안 된다.
+    #[tokio::test]
+    async fn save_connection_puts_back_the_overwritten_password_when_writing_fails() {
+        let f = opened().await;
+        f.app.set_password("local", pw("stored")).await.unwrap();
+        f.passwords.fail_deletes(true);
+        f.projects.fail_saves(true);
+        let mut moved = profile("local");
+        moved.host = "db.internal".into();
+
+        let result = f.app.save_connection(moved, Some(pw("new"))).await;
+
+        assert!(matches!(result, Err(AppError::Project(_))));
+        let key = PasswordKey {
+            project_dir: "/p".into(),
+            connection: "local".into(),
+        };
+        assert_eq!(f.passwords.get(&key).unwrap().unwrap().expose(), "stored");
+    }
+
+    #[tokio::test]
+    async fn save_connection_does_not_write_when_it_can_neither_forget_nor_overwrite() {
+        let f = opened().await;
+        f.app.set_password("local", pw("stored")).await.unwrap();
+        f.passwords.fail_deletes(true);
+        f.passwords.fail_sets(true);
+        let mut moved = profile("local");
+        moved.host = "db.internal".into();
+
+        let result = f.app.save_connection(moved, Some(pw("new"))).await;
 
         assert!(matches!(result, Err(AppError::PasswordStore(_))));
         assert!(f.projects.saved().is_empty());

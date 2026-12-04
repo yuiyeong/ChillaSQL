@@ -333,6 +333,7 @@
 | 2026-11-20 | M10 | 정렬 쪽: 정렬을 바꾸면 행 범위 선택은 결과 행 번호의 anchor/focus를 보이는 위치로 다시 셈. `aria-rowindex`는 결과 행 번호를 따름 | 행 범위 선택과 복사는 보이는 순서를 따르고(위 정렬 줄) 행 번호 열은 결과의 행 번호를 보이므로, 선택의 끝 두 행은 결과 행 번호로 기억하고 `aria-rowindex`도 같은 번호를 씀 |
 | 2026-11-26 | M11 | 화면 확대·축소는 View menu 항목(Zoom In `Cmd+=`, Zoom Out `Cmd+-`, Actual Size `Cmd+0`)이 받아 webview의 zoom(`WebviewWindow::set_zoom`)을 바꿈. 한 단계 1.2배, -3~5단계. `MENU_KEYS`에 세 키를 더해 `[shortcuts]`에 줄 수 없게 함 | menu가 받으면 에디터 focus와 한글 입력기에 상관없고 화면 code가 없음. 1.2배는 VS Code의 `window.zoomLevel`과 같음. 5단계(2.49배)면 기본 창이 607px 폭이 되어 더 키울 이유가 없음 |
 | 2026-11-26 | M11 | 확대 단계는 앱 전체에 하나이고 앱 저장소의 `preferences` table(schema 3)에 남김. 저장소를 쓰지 못해도 확대는 되고 다음 실행에 남지 않을 뿐임 | 프로젝트별로 두지 않는 것은 사용자 결정. 전역 설정 파일은 앱이 쓰지 않으므로(5장) 저장소에 둠 |
+| 2026-12-04 | fix | 접속을 저장할 때 옛 비밀번호를 지우지 못하면 입력한 새 비밀번호로 덮어쓰고 설정 파일을 씀. 덮어쓴 뒤 파일을 쓰지 못하면 옛 비밀번호로 되돌림. 새 비밀번호가 없으면 전처럼 저장하지 않음 | macOS legacy keychain 항목은 만든 binary만 지울 수 있음. 같은 identity로 서명해도 다시 빌드한 binary는 `get`·`set`은 되고 `delete`만 `-25244`(errSecInvalidOwnerEdit)로 실패함(probe binary 둘로 재현). 사용자가 좁은 수정을 고름. 비밀번호 없이 대상을 바꾸거나 `delete_password`를 부르는 경우는 그대로 실패함 |
 | 2026-11-26 | M11 | `Shift+Cmd+=`는 확대하지 않음 | menu accelerator `Cmd+=`는 Shift가 붙은 키를 받지 않음(앱 확인). 받으려면 menu 항목을 하나 더 두거나 화면이 keydown을 받아 Rust에 넘겨야 함 |
 | 2026-11-26 | M11 | 앱 저장소 schema를 3으로 올림(`preferences` table). 그 전 빌드는 schema 3 파일을 열지 않음 | 지금 규칙(모르는 버전은 열지 않음, M9의 1→2도 같음)을 따름. version을 그대로 두고 table만 더하면 옛 빌드도 열 수 있지만, 버전으로 schema를 알 수 없게 되고 다음 변경이 table을 고칠 때 규칙을 다시 세워야 함. 혼자 쓰는 앱이라 설치된 앱을 새 빌드로 바꾸면 끝남 |
 | 2026-11-26 | M11 | 확대 menu event는 main thread의 handler 안에서 `block_on`으로 저장까지 끝내고 창에 적용함 | task로 넘기면 연달아 누른 키의 `set_zoom`이 순서가 바뀌어 창과 저장된 단계가 어긋날 수 있음(code review). menu event는 main thread에서 하나씩 오므로 handler 안에서 끝내면 누른 순서가 지켜짐 |
@@ -340,6 +341,10 @@
 ## 작업 로그
 
 최신 항목이 위에 온다.
+
+### 2026-12-04
+
+- `/Applications`의 앱에서 새 접속 `local`을 저장하면 `Could not access the keychain: ... Invalid attempt to change the owner of this item.`이 남. 원인은 2026-11-12에 dev binary가 만든 `omofictions-db::local` 항목이 키체인에 남아 있었고, 새 이름의 저장이 그것을 지우려다 실패한 것. 사용자가 `security delete-generic-password`로 그 항목을 지움. `save_connection`이 지우지 못하면 새 비밀번호로 덮어쓰게 고침(결정 기록 2026-12-04). 키체인에는 이전 빌드가 만든 다른 항목(`omofictions-db::prod` 등)이 남아 있어, 비밀번호 없이 그 접속의 대상을 바꾸면 같은 오류가 난다
 
 ### 2026-11-26
 

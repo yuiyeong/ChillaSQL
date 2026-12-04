@@ -37,6 +37,7 @@ pub(crate) struct FakeProjects {
     projects: Mutex<HashMap<PathBuf, Project>>,
     saved: Mutex<Vec<(PathBuf, ConnectionProfile)>>,
     gate: Arc<tokio::sync::RwLock<()>>,
+    fail_saves: AtomicBool,
 }
 
 impl FakeProjects {
@@ -61,6 +62,11 @@ impl FakeProjects {
     /// 받은 저장 요청. 받은 순서다.
     pub(crate) fn saved(&self) -> Vec<(PathBuf, ConnectionProfile)> {
         self.saved.lock().unwrap().clone()
+    }
+
+    /// 이 뒤의 `save_connection`이 요청을 기록한 뒤 실패한다.
+    pub(crate) fn fail_saves(&self, fail: bool) {
+        self.fail_saves.store(fail, Ordering::SeqCst);
     }
 
     /// 돌려준 guard를 drop할 때까지 `save_connection`이 끝나지 않게 한다. 요청은 받은 즉시
@@ -111,6 +117,12 @@ impl ProjectStore for FakeProjects {
         self.saved.lock().unwrap().push(request);
         // `spawn_blocking`의 thread에서 불린다.
         let _open = self.gate.blocking_read();
+        if self.fail_saves.load(Ordering::SeqCst) {
+            return Err(ProjectError::Write {
+                path: file_in(dir),
+                message: "거부했다".into(),
+            });
+        }
         let mut projects = self.projects.lock().unwrap();
         let project = projects
             .get_mut(dir)
