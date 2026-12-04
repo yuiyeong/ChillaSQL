@@ -7,7 +7,7 @@
 - **진행 중**: 없음(M11 화면 확대·축소가 2026-11-26에 끝남, [M11](plans/M11-zoom.md))
 - **작업 위치**: main. branch `m11-zoom`을 2026-11-26에 fast-forward로 합치고 지움. origin/main은 `c752404`이고 그 뒤의 commit은 push하지 않았다
 - **디자인 기준**: [docs/design](design/README.md)의 캔버스 사본과 D2Coding. M4부터 화면은 이것을 따른다
-- **다음 할 일**: `/Applications`의 앱을 새 빌드로 바꾼다(앱 저장소가 schema 3이 되면 옛 앱은 저장소를 열지 않음). 사용자에게 물을 것: `Shift+Cmd+=`도 확대할지(결정 기록 2026-11-26). 4단계까지 며칠 실제로 써 본다. 사용자에게 부탁할 것(computer use로 만들 수 없음): 셀 editor에서 한글을 조합하는 중에 `Enter`와 단축키를 누르면 글자만 확정되고 셀이 확정되거나 단축키가 실행되지 않는지, 파라미터 dialog의 한글 IME 확인. 기획서 8장대로 3단계를 며칠 실제로 써 본다(완료 기준: 하루 업무를 DataGrip 없이 처리). 부하가 걸리면 가끔 실패하는 test(`tunnel_process` 몇 개, `ten_thousand_statements_split_within_100ms`, `first_500_rows_of_a_million_arrive_within_100ms`, vitest `aliased_columns_come_from_the_aliased_table`)를 따로 손본다. 터널 test 몇 개는 동작이 망가지면 실패 대신 멈춘다(작업 로그 M5 Task 4, 7). 사용자가 시간 제한을 넣지 않기로 함. 알려진 것: 긴 줄을 가로로 scroll하면 줄 번호 gutter가 사라진다. 좁은 열(`id`)을 정렬하면 `↑`/`↓`가 자리를 차지해 header의 이름과 type이 `i…`, `big…`로 잘린다(M10 앱 확인)
+- **다음 할 일**: 사용자에게 물을 것: `Shift+Cmd+=`도 확대할지(결정 기록 2026-11-26). 4단계까지 며칠 실제로 써 본다. 사용자에게 부탁할 것(computer use로 만들 수 없음): 셀 editor에서 한글을 조합하는 중에 `Enter`와 단축키를 누르면 글자만 확정되고 셀이 확정되거나 단축키가 실행되지 않는지, 파라미터 dialog의 한글 IME 확인. 기획서 8장대로 3단계를 며칠 실제로 써 본다(완료 기준: 하루 업무를 DataGrip 없이 처리). 부하가 걸리면 가끔 실패하는 test(`tunnel_process` 몇 개, `ten_thousand_statements_split_within_100ms`, `first_500_rows_of_a_million_arrive_within_100ms`, vitest `aliased_columns_come_from_the_aliased_table`)를 따로 손본다. 터널 test 몇 개는 동작이 망가지면 실패 대신 멈춘다(작업 로그 M5 Task 4, 7). 사용자가 시간 제한을 넣지 않기로 함. 알려진 것: 긴 줄을 가로로 scroll하면 줄 번호 gutter가 사라진다. 좁은 열(`id`)을 정렬하면 `↑`/`↓`가 자리를 차지해 header의 이름과 type이 `i…`, `big…`로 잘린다(M10 앱 확인)
 - **앱 동작 확인 방법** (M3 Task 13, M4 Task 1, M4 Task 13에서 확인한 것)
   - computer use는 dev binary(`pnpm tauri dev`)를 조작할 앱으로 고르지 못한다. `scripts/build-app.sh --debug`로 `target/debug/bundle/macos/ChillaSQL.app`을 만들어(dev 빌드와 같은 identity로 서명됨) `open`한다. 그러면 키체인 확인 창이 뜨지 않는다. 이 `.app`은 dev와 `localStorage`가 따로라 마지막 프로젝트가 다르다
   - computer use 도구가 없는 세션에서는 Bash로 한다: `open --stderr <file>`로 앱의 stderr를 받고, `screencapture -x -R<x,y,w,h>`로 창을 찍고, System Events(`osascript`)로 창 위치와 menu를 다루고, 클릭과 끌기는 CGEvent를 보내는 작은 Swift script로 한다. 한글 입력기가 켜져 있으면 `keystroke "c" using command down`이 다른 key로 들어가 에디터에 한글이 입력되므로 `key code 8 using command down`처럼 key code로 보낸다
@@ -345,6 +345,7 @@
 ### 2026-12-04
 
 - `/Applications`의 앱에서 새 접속 `local`을 저장하면 `Could not access the keychain: ... Invalid attempt to change the owner of this item.`이 남. 원인은 2026-11-12에 dev binary가 만든 `omofictions-db::local` 항목이 키체인에 남아 있었고, 새 이름의 저장이 그것을 지우려다 실패한 것. 사용자가 `security delete-generic-password`로 그 항목을 지움. `save_connection`이 지우지 못하면 새 비밀번호로 덮어쓰게 고침(결정 기록 2026-12-04). 키체인에는 이전 빌드가 만든 다른 항목(`omofictions-db::prod` 등)이 남아 있어, 비밀번호 없이 그 접속의 대상을 바꾸면 같은 오류가 난다
+- `scripts/build-app.sh`로 만든 `.app`을 `/Applications`에 넣음. 앱 확인: 임시 프로젝트에 같은 identity, identifier로 서명한 다른 binary가 `local` 항목을 만들어 두고, 새 앱에서 같은 이름으로 새 비밀번호를 넣어 Save하면 확인 창 없이 저장되고 항목은 만든 binary가 그대로인 채 값만 새 비밀번호로 바뀜(덮어쓰기 경로). 서명 없는 binary가 만든 항목이면 읽을 때 키체인 확인 창이 뜨고, 거부하면 `User canceled the operation`으로 저장하지 않음(설정 파일과 옛 값 그대로)
 
 ### 2026-11-26
 
