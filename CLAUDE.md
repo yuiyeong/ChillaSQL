@@ -48,13 +48,13 @@
 ## 화면 규칙
 
 - 화면을 만들거나 고치기 전에 `docs/design/canvas/`에서 그 화면의 artboard를 읽는다. 어느 파일인지는 `docs/design/README.md`의 표에 있다. 색, 글자 크기, 버튼, dialog 규칙은 `docs/design/canvas/Tokens.dc.html`을 따른다.
-- 화면 문구는 `src/shared/i18n/en.ts`에 두고 `t(key, params)`로 쓴다. component와 store에 문구를 직접 쓰지 않는다.
+- 화면 문구는 `src/shared/i18n/en.ts`와 `ko.ts`에 같은 key로 두고 `t(key, params)`로 쓴다. component와 store에 문구를 직접 쓰지 않는다.
   - 복수형은 key 끝의 `.one`/`.other`를 `tc(key, count)`로 고른다. 1000 단위로 묶을 숫자는 `formatCount`로 바꿔 넘긴다.
   - PostgreSQL 오류 메시지, SQL, 설정 파일의 key, 결과 data는 번역하지 않는다.
-  - 한국어(`ko`)와 언어 설정은 M8에서 만든다.
+  - 화면 언어는 전역 설정 파일의 `language`(`en`이 기본, `ko`)로 정한다.
 - 색, 그림자, 글자 크기는 `src/index.css`의 token으로만 쓴다. Tailwind 기본 palette는 꺼 두었다.
 - 화면 code의 한글 문구, 기본 palette class, 색 literal은 `src/test/sourceRules.test.ts`가 막는다.
-- SQL 에디터와 결과 data는 D2Coding, 나머지 화면은 macOS system font다. D2Coding은 `docs/design/fonts/`의 파일을 그대로 `public/fonts/`에 두고 `OFL.txt`를 함께 넣는다. subset하지 않는다.
+- SQL과 결과 data는 D2Coding, 나머지 화면은 macOS system font다. SQL 에디터의 글꼴과 크기만 전역 설정의 `editor.font`, `editor.font_size`로 바꿀 수 있다(기본값 D2Coding 15px). D2Coding은 `docs/design/fonts/`의 파일을 그대로 `public/fonts/`에 두고 `OFL.txt`를 함께 넣는다. subset하지 않는다.
 
 ## 문서 규칙
 
